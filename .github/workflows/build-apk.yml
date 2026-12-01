@@ -1,1 +1,58 @@
 
+name: Build MC Digital Campus APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          unzip -q MC_DIGITAL_CAMPUS_Milestone3.zip -d extracted
+          test -f extracted/MC_DIGITAL_CAMPUS/apps/student_flutter/pubspec.yaml
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android files
+        working-directory: extracted/MC_DIGITAL_CAMPUS/apps/student_flutter
+        run: flutter create . --platforms=android
+
+      - name: Install dependencies
+        working-directory: extracted/MC_DIGITAL_CAMPUS/apps/student_flutter
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: extracted/MC_DIGITAL_CAMPUS/apps/student_flutter
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MC-Digital-Campus-APK
+          path: extracted/MC_DIGITAL_CAMPUS/apps/student_flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
